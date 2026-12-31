@@ -29,6 +29,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
+
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -92,6 +93,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private string? _imagePreviewPath;
     private int _imagePreviewVersion;
     private bool _imagePreviewUpdatePending;
+    // Rubber-band selection state. The start point is kept in ThumbnailPanel coordinates.
+    private bool _marqueeActive;
+    private bool _marqueeDragging;
+    private IPointer? _marqueePointer;
+    private Point _marqueeStart;
+    private SelectionRect _marqueeRect;
+    private ThumbnailItemViewModel[] _marqueeInitialSelection = Array.Empty<ThumbnailItemViewModel>();
+    private readonly Dictionary<ThumbnailItemViewModel, SelectionRect> _marqueeItemStates = new();
 
     internal ObservableCollection<ThumbnailItemViewModel> ThumbnailItems { get; } = new();
     // ThumbnailItems split into rows of _thumbnailColumns for the thumbnail view.
@@ -172,6 +181,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         Resized += (_, _) => SaveWindowBounds();
         KeyDown += OnWindowKeyDown;
         ThumbnailPanel.AddHandler(KeyDownEvent, OnThumbnailPanelKeyDown, RoutingStrategies.Tunnel);
+        ThumbnailPanel.AddHandler(PointerMovedEvent, OnMainContentPointerMoved, RoutingStrategies.Tunnel);
+        ThumbnailPanel.AddHandler(PointerCaptureLostEvent, OnMainContentPointerCaptureLost, RoutingStrategies.Tunnel);
+        ThumbnailPanel.AddHandler(PointerReleasedEvent, OnMainContentPointerReleasedTunnel, RoutingStrategies.Tunnel);
+
+        // Thumbnail view: the blank area is the ScrollViewer/ItemsControl around the cards, not ThumbnailPanel,
+        // so watch presses there in the tunnel and only take the ones that are not on a card.
+        ThumbnailScroller.AddHandler(PointerPressedEvent, OnThumbnailViewPressed, RoutingStrategies.Tunnel);
 
         Dispatcher.UIThread.Post(WarmUpTrayMenu, DispatcherPriority.Background);
         DispatcherTimer.RunOnce(() => Dispatcher.UIThread.Post(WarmUpRegionCapture, DispatcherPriority.ApplicationIdle),
@@ -1941,6 +1957,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             Item(Strings.MainWindow_PinToScreen, AppIcons.Pin, _uploadInfoManager.PinToScreen,
                 hasSelection && !isWorking && selected!.IsImageFile,
                 new KeyGesture(Key.P, KeyModifiers.Control)),
+            Item(Strings.MainWindow_Rename, AppIcons.FileEdit, () => _ = RenameSelectedTaskAsync(),
+                selectedModels.Length == 1 && !isWorking && selected!.IsFileExist,
+                new KeyGesture(Key.F2)),
             Submenu(Strings.MainWindow_RunAction, AppIcons.Play, () => BuildExternalActionsMenu(selected),
                 hasSelection && !isWorking && HasExternalActions(selected!.Info.FilePath)),
             Item(Strings.MainWindow_DeleteSelectedItem, AppIcons.Trash, RemoveSelectedTasks, hasSelection && !isWorking,
@@ -2080,6 +2099,60 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
+    private async Task RenameSelectedTaskAsync()
+    {
+        ThumbnailItemViewModel[] selectedModels = GetSelectedItems().ToArray();
+        if (selectedModels.Length != 1)
+        {
+            return;
+        }
+
+        WorkerTask task = selectedModels[0].Task;
+        if (task.IsWorking || string.IsNullOrWhiteSpace(task.Info?.FilePath) || !File.Exists(task.Info.FilePath))
+        {
+            return;
+        }
+
+        string currentPath = task.Info.FilePath;
+        string currentName = Path.GetFileName(currentPath);
+
+        RenameTaskWindow dialog = new RenameTaskWindow(currentName, newName =>
+        {
+            // The drag re-reads the file on every move, so stop it before the file changes.
+            ResetThumbnailDrag();
+
+            TaskRenameResult result = TaskRenameManager.TryRename(task, newName);
+            if (result.Error == TaskRenameError.None || result.Error == TaskRenameError.SameName)
+            {
+                return null;
+            }
+
+            return DescribeRenameError(result.Error, result.Detail, newName);
+        });
+
+        await dialog.ShowDialog(this);
+    }
+
+    private string DescribeRenameError(TaskRenameError error, string detail, string newName)
+    {
+        string message = error switch
+        {
+            TaskRenameError.TaskWorking => Strings.TaskRename_ErrorTaskWorking,
+            TaskRenameError.NoFile => Strings.TaskRename_ErrorNoFile,
+            TaskRenameError.FileMissing => Strings.TaskRename_ErrorFileMissing,
+            TaskRenameError.AlreadyExists => string.Format(Strings.TaskRename_ErrorAlreadyExists, newName),
+            TaskRenameError.FileInUse => Strings.TaskRename_ErrorFileInUse,
+            _ => Strings.TaskRename_ErrorFailed
+        };
+
+        if (!string.IsNullOrEmpty(detail) && error == TaskRenameError.Failed)
+        {
+            message += "\r\n" + detail;
+        }
+
+        return message;
+    }
+
     private void DeleteSelectedFiles()
     {
         if (TaskHelpers.ConfirmFileDelete())
@@ -2187,8 +2260,19 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (pointerUpdateKind == PointerUpdateKind.LeftButtonPressed)
         {
             ThumbnailPanel.Focus(NavigationMethod.Pointer, e.KeyModifiers);
-            ClearSelection();
-            _selectionAnchor = null;
+
+            // Only a plain primary-button press starts a rubber-band selection; anything else
+            // (modifier keys, other buttons) keeps the previous clear-selection behaviour.
+            if (IsPlainLeftPress(e))
+            {
+                BeginMarquee(e);
+            }
+            else
+            {
+                ClearSelection();
+                _selectionAnchor = null;
+            }
+
             e.Handled = true;
             return;
         }
@@ -2201,6 +2285,256 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         CloseActiveContextMenu();
         ThumbnailPanel.Focus(NavigationMethod.Pointer, e.KeyModifiers);
         e.Handled = true;
+    }
+
+    private static bool IsPlainLeftPress(PointerPressedEventArgs e)
+    {
+        PointerPoint point = e.GetCurrentPoint(null);
+        return point.Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed &&
+               point.Properties.IsLeftButtonPressed &&
+               e.KeyModifiers == KeyModifiers.None;
+    }
+
+    private void BeginMarquee(PointerPressedEventArgs e)
+    {
+        // A fresh press on empty space starts over from the current selection, like Explorer.
+        CancelMarquee();
+        _marqueeInitialSelection = GetSelectedItems().ToArray();
+        _marqueeItemStates.Clear();
+        _marqueeActive = true;
+        _marqueeDragging = false;
+        _marqueePointer = e.Pointer;
+        _marqueeStart = e.GetPosition(ThumbnailPanel);
+        _marqueeRect = new SelectionRect(_marqueeStart.X, _marqueeStart.Y, _marqueeStart.X, _marqueeStart.Y);
+        e.Pointer.Capture(ThumbnailPanel);
+    }
+
+    // Thumbnail view only. The list view's blank area is ThumbnailPanel itself, handled by OnMainContentPointerPressed.
+    private void OnThumbnailViewPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!IsThumbnailView || !IsPlainLeftPress(e))
+        {
+            return;
+        }
+
+        // Presses on a card (or its title/preview) belong to OnThumbnailPointerPressed.
+        if (GetThumbnailItem(e.Source) != null)
+        {
+            return;
+        }
+
+        // The scroll bar is not empty space; let it keep its thumb dragging and page-up/page-down clicks.
+        if (e.Source is ScrollBar)
+        {
+            return;
+        }
+
+        CloseActiveContextMenu();
+        ThumbnailPanel.Focus(NavigationMethod.Pointer, e.KeyModifiers);
+        BeginMarquee(e);
+        e.Handled = true;
+    }
+
+    private void OnMainContentPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (!_marqueeActive || !ReferenceEquals(e.Pointer, _marqueePointer))
+        {
+            return;
+        }
+
+        Point position = e.GetPosition(ThumbnailPanel);
+
+        if (!_marqueeDragging)
+        {
+            double threshold = Application.Current?.PlatformSettings?.GetTapSize(PointerType.Mouse).Width ?? 4;
+            if (Math.Abs(position.X - _marqueeStart.X) < threshold && Math.Abs(position.Y - _marqueeStart.Y) < threshold)
+            {
+                return;
+            }
+
+            _marqueeDragging = true;
+        }
+
+        _marqueeRect = SelectionRect.FromPoints(_marqueeStart.X, _marqueeStart.Y, position.X, position.Y);
+        PositionSelectionMarquee();
+        ApplyMarqueeSelection();
+    }
+
+    private void OnMainContentPointerReleasedTunnel(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!_marqueeActive || !ReferenceEquals(e.Pointer, _marqueePointer))
+        {
+            return;
+        }
+
+        // The release may arrive at a slightly different point than the last move (fast flicks emit no
+        // move for the final pixels). Finish from the release position so the rectangle ends under the mouse.
+        if (_marqueeDragging)
+        {
+            Point up = e.GetPosition(ThumbnailPanel);
+            _marqueeRect = SelectionRect.FromPoints(_marqueeStart.X, _marqueeStart.Y, up.X, up.Y);
+            ApplyMarqueeSelection();
+        }
+
+        bool wasDragging = _marqueeDragging;
+        IPointer pointer = _marqueePointer!;
+        CancelMarquee();
+
+        if (pointer.Captured == null || ReferenceEquals(pointer.Captured, ThumbnailPanel))
+        {
+            pointer.Capture(null);
+        }
+
+        if (wasDragging)
+        {
+            return;
+        }
+
+        // A plain click on empty space still clears the selection.
+        ClearSelection();
+        _selectionAnchor = null;
+
+        e.Handled = true;
+    }
+
+    private void OnMainContentPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (_marqueeActive && ReferenceEquals(e.Pointer, _marqueePointer))
+        {
+            CancelMarquee();
+        }
+    }
+
+    private void CancelMarquee()
+    {
+        _marqueeActive = false;
+        _marqueeDragging = false;
+        _marqueePointer = null;
+        _marqueeInitialSelection = Array.Empty<ThumbnailItemViewModel>();
+        _marqueeItemStates.Clear();
+        SelectionMarqueeLayer.IsVisible = false;
+        SelectionMarquee.IsVisible = false;
+    }
+
+    /// <summary>
+    /// Places the rubber-band border at the drag rectangle. SelectionMarquee is a child of the overlay
+    /// Canvas that shares ThumbnailPanel's grid cell, so Canvas.Left/Top are in ThumbnailPanel coordinates,
+    /// the same space as the drag rectangle and the pointer positions. A Border inside a Grid cannot be
+    /// positioned this way (Canvas.Left/Top only apply to children of a Canvas).
+    /// </summary>
+    private void PositionSelectionMarquee()
+    {
+        Canvas.SetLeft(SelectionMarquee, _marqueeRect.Left);
+        Canvas.SetTop(SelectionMarquee, _marqueeRect.Top);
+        SelectionMarquee.Width = Math.Max(0, _marqueeRect.Width);
+        SelectionMarquee.Height = Math.Max(0, _marqueeRect.Height);
+        SelectionMarqueeLayer.IsVisible = true;
+        SelectionMarquee.IsVisible = true;
+    }
+
+    // Union of what was selected when the drag began and every item the rectangle touches.
+    private void ApplyMarqueeSelection()
+    {
+        if (!_marqueeDragging)
+        {
+            return;
+        }
+
+        ItemsControl list = IsListView ? TaskList : ThumbnailList;
+
+        foreach (ThumbnailItemViewModel item in ThumbnailItems)
+        {
+            SelectionRect? bounds = GetMarqueeItemBounds(list, item);
+
+            // Containers can be rebuilt while the drag is in progress (virtualization, a new task arriving).
+            // Remember the bounds of each item on first sight so hit testing never depends on
+            // a container that has just been recycled.
+            if (bounds.HasValue)
+            {
+                _marqueeItemStates[item] = bounds.Value;
+            }
+            else if (_marqueeItemStates.TryGetValue(item, out SelectionRect remembered))
+            {
+                bounds = remembered;
+            }
+
+            bool hit = (bounds.HasValue && _marqueeRect.Intersects(bounds.Value)) ||
+                       Array.IndexOf(_marqueeInitialSelection, item) >= 0;
+
+            if (item.IsSelected != hit)
+            {
+                SetSelected(item, hit);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Bounds of one task's visible tile in ThumbnailPanel coordinates. List view: the task is one row.
+    /// Thumbnail view: tasks are grouped into rows (ThumbnailRows) and each thumbnail is a card inside its row,
+    /// so the bounds must come from the nested card, not from the whole row.
+    /// </summary>
+    private SelectionRect? GetMarqueeItemBounds(ItemsControl list, ThumbnailItemViewModel item)
+    {
+        Control? tile;
+
+        if (IsListView)
+        {
+            tile = list.ContainerFromItem(item) as Control;
+        }
+        else
+        {
+            tile = FindThumbnailCard(list, item);
+        }
+
+        if (tile == null || !tile.IsEffectivelyVisible ||
+            tile.Bounds.Width <= 0 || tile.Bounds.Height <= 0)
+        {
+            return null;
+        }
+
+        Point? topLeft = tile.TranslatePoint(default, ThumbnailPanel);
+        if (!topLeft.HasValue)
+        {
+            return null;
+        }
+
+        Size size = tile.Bounds.Size;
+        return new SelectionRect(topLeft.Value.X, topLeft.Value.Y, topLeft.Value.X + size.Width, topLeft.Value.Y + size.Height);
+    }
+
+    private Control? FindThumbnailCard(ItemsControl tree, ThumbnailItemViewModel item)
+    {
+        int rowIndex = -1;
+        for (int i = 0; i < ThumbnailRows.Count; i++)
+        {
+            if (ThumbnailRows[i].Items.Contains(item))
+            {
+                rowIndex = i;
+                break;
+            }
+        }
+
+        if (rowIndex < 0 || tree.ContainerFromIndex(rowIndex) is not Control rowContainer ||
+            !rowContainer.IsEffectivelyVisible)
+        {
+            return null;
+        }
+
+        // The row's template is an ItemsControl (generated DataTemplate content), not a typed control.
+        foreach (ItemsControl inner in rowContainer.GetVisualDescendants().OfType<ItemsControl>())
+        {
+            if (inner.ItemsSource == null)
+            {
+                continue;
+            }
+
+            if (inner.ContainerFromItem(item) is Control card)
+            {
+                return card;
+            }
+        }
+
+        return null;
     }
 
     private void OnMainContentPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -2256,6 +2590,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         else if (e.Key == Key.P && control) _uploadInfoManager.PinToScreen();
         else if (e.Key == Key.Delete && shift) DeleteSelectedFiles();
         else if (e.Key == Key.Delete) RemoveSelectedTasks();
+        else if (e.Key == Key.F2) _ = RenameSelectedTaskAsync();
         else return;
 
         e.Handled = true;
@@ -2604,6 +2939,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         TaskManager.TaskCollectionChanged -= OnTaskCollectionChanged;
         ThemeManager.ThemeChanged -= OnThemeChanged;
         ThemeManager.SpacingChanged -= OnSpacingChanged;
+        CancelMarquee();
         ResetThumbnailDrag();
         CloseActiveContextMenu();
         CloseTrayMenuAnchor();

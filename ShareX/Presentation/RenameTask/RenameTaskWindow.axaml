@@ -1,0 +1,60 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:res="using:ShareX.Localization"
+        x:Class="ShareX.RenameTaskWindow"
+        x:CompileBindings="False"
+        Title="{x:Static res:Strings.RenameTaskWindow_Title}"
+        Width="460"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource ShareX.Brush.Background.Main}"
+        KeyDown="OnWindowKeyDown">
+
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto"
+          Margin="18"
+          RowSpacing="8">
+
+        <TextBlock Grid.Row="0"
+                   Text="{x:Static res:Strings.RenameTaskWindow_Heading}"
+                   FontSize="16"
+                   FontWeight="SemiBold"
+                   Foreground="{DynamicResource ShareX.Brush.Text}"/>
+
+        <TextBlock Grid.Row="1"
+                   x:Name="OriginalNameText"
+                   FontSize="12"
+                   Foreground="{DynamicResource ShareX.Brush.Text.Secondary}"
+                   TextTrimming="CharacterEllipsis"/>
+
+        <TextBox Grid.Row="2"
+                 x:Name="NameTextBox"
+                 TextChanged="OnNameChanged"
+                 FontSize="14"
+                 MinHeight="32"/>
+
+        <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+            <TextBlock x:Name="ErrorText"
+                       Grid.Column="0"
+                       FontSize="12"
+                       Foreground="#E06C6C"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                <Button x:Name="CancelButton"
+                        Content="{x:Static res:Strings.RenameTaskWindow_Cancel}"
+                        IsCancel="True"
+                        MinWidth="76"
+                        Click="OnCancelClick"/>
+                <Button x:Name="ConfirmButton"
+                        Content="{x:Static res:Strings.RenameTaskWindow_OK}"
+                        IsDefault="True"
+                        MinWidth="76"
+                        Click="OnConfirmClick"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

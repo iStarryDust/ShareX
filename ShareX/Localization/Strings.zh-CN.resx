@@ -2003,6 +2003,9 @@
   <data name="MainWindow_RemoteDeletion" xml:space="preserve">
     <value>远程删除</value>
   </data>
+  <data name="MainWindow_Rename" xml:space="preserve">
+    <value>重命名</value>
+  </data>
   <data name="MainWindow_ResizeImage" xml:space="preserve">
     <value>调整图像大小...</value>
   </data>
@@ -2183,6 +2186,27 @@
   </data>
   <data name="QuickTaskMenu_ShowMenu_Edit_this_menu___" xml:space="preserve">
     <value>编辑此菜单...</value>
+  </data>
+  <data name="RenameTaskWindow_Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="RenameTaskWindow_FileNameEmpty" xml:space="preserve">
+    <value>文件名不能为空。</value>
+  </data>
+  <data name="RenameTaskWindow_Heading" xml:space="preserve">
+    <value>给任务重命名</value>
+  </data>
+  <data name="RenameTaskWindow_OK" xml:space="preserve">
+    <value>确定</value>
+  </data>
+  <data name="RenameTaskWindow_OriginalFileName" xml:space="preserve">
+    <value>原文件：{0}</value>
+  </data>
+  <data name="RenameTaskWindow_Title" xml:space="preserve">
+    <value>重命名</value>
+  </data>
+  <data name="RenameTaskWindow_UnexpectedError" xml:space="preserve">
+    <value>重命名时出现意外错误，文件未改动：{0}</value>
   </data>
   <data name="ScreenColorPicker" xml:space="preserve">
     <value>屏幕拾色器</value>
@@ -2377,6 +2401,24 @@
   </data>
   <data name="TaskManager_task_UploadCompleted_ShareX___Task_completed" xml:space="preserve">
     <value>任务完成</value>
+  </data>
+  <data name="TaskRename_ErrorAlreadyExists" xml:space="preserve">
+    <value>这个文件夹里已经有叫「{0}」的文件了，换一个名字，不会覆盖原文件。</value>
+  </data>
+  <data name="TaskRename_ErrorFailed" xml:space="preserve">
+    <value>重命名没有成功，磁盘上的文件没有改动。</value>
+  </data>
+  <data name="TaskRename_ErrorFileInUse" xml:space="preserve">
+    <value>文件正被其他程序占用，或者没有写入权限，关掉占用的程序再试。</value>
+  </data>
+  <data name="TaskRename_ErrorFileMissing" xml:space="preserve">
+    <value>文件已经不在原来的位置了（可能被移动或删除）。</value>
+  </data>
+  <data name="TaskRename_ErrorNoFile" xml:space="preserve">
+    <value>这个任务没有关联的本地文件，无法重命名。</value>
+  </data>
+  <data name="TaskRename_ErrorTaskWorking" xml:space="preserve">
+    <value>任务还在进行中，等它完成后再重命名。</value>
   </data>
   <data name="TaskSettingsForm_UpdateUploaderMenuNames_File_uploader___0_" xml:space="preserve">
     <value>文件上传：{0}</value>

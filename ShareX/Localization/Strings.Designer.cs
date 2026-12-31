@@ -5786,5 +5786,19 @@ namespace ShareX.Localization {
         public static string ApplicationSettingsWindow_FormatCantBeEmpty => ResourceManager.GetString("ApplicationSettingsWindow_FormatCantBeEmpty", resourceCulture);
         public static string TaskSettingsWindow_CompactImageEditorToolbar => ResourceManager.GetString("TaskSettingsWindow_CompactImageEditorToolbar", resourceCulture);
         public static string TaskSettingsWindow_FFmpegRecorderOnly => ResourceManager.GetString("TaskSettingsWindow_FFmpegRecorderOnly", resourceCulture);
+        public static string MainWindow_Rename => ResourceManager.GetString("MainWindow_Rename", resourceCulture);
+        public static string RenameTaskWindow_Title => ResourceManager.GetString("RenameTaskWindow_Title", resourceCulture);
+        public static string RenameTaskWindow_Heading => ResourceManager.GetString("RenameTaskWindow_Heading", resourceCulture);
+        public static string RenameTaskWindow_OriginalFileName => ResourceManager.GetString("RenameTaskWindow_OriginalFileName", resourceCulture);
+        public static string RenameTaskWindow_OK => ResourceManager.GetString("RenameTaskWindow_OK", resourceCulture);
+        public static string RenameTaskWindow_Cancel => ResourceManager.GetString("RenameTaskWindow_Cancel", resourceCulture);
+        public static string RenameTaskWindow_FileNameEmpty => ResourceManager.GetString("RenameTaskWindow_FileNameEmpty", resourceCulture);
+        public static string RenameTaskWindow_UnexpectedError => ResourceManager.GetString("RenameTaskWindow_UnexpectedError", resourceCulture);
+        public static string TaskRename_ErrorTaskWorking => ResourceManager.GetString("TaskRename_ErrorTaskWorking", resourceCulture);
+        public static string TaskRename_ErrorNoFile => ResourceManager.GetString("TaskRename_ErrorNoFile", resourceCulture);
+        public static string TaskRename_ErrorFileMissing => ResourceManager.GetString("TaskRename_ErrorFileMissing", resourceCulture);
+        public static string TaskRename_ErrorAlreadyExists => ResourceManager.GetString("TaskRename_ErrorAlreadyExists", resourceCulture);
+        public static string TaskRename_ErrorFileInUse => ResourceManager.GetString("TaskRename_ErrorFileInUse", resourceCulture);
+        public static string TaskRename_ErrorFailed => ResourceManager.GetString("TaskRename_ErrorFailed", resourceCulture);
     }
 }

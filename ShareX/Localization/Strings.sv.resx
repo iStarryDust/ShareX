@@ -2003,6 +2003,9 @@ Välj en annan snabbtangent eller avsluta programmet som orsakar konflikten och 
   <data name="MainWindow_RemoteDeletion" xml:space="preserve">
     <value>Fjärrborttagning</value>
   </data>
+  <data name="MainWindow_Rename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
   <data name="MainWindow_ResizeImage" xml:space="preserve">
     <value>Ändra bildstorlek...</value>
   </data>
@@ -2183,6 +2186,27 @@ Kör ShareX som administratör för att ändra sökvägen till den personliga ma
   </data>
   <data name="QuickTaskMenu_ShowMenu_Edit_this_menu___" xml:space="preserve">
     <value>Redigera den här menyn...</value>
+  </data>
+  <data name="RenameTaskWindow_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="RenameTaskWindow_FileNameEmpty" xml:space="preserve">
+    <value>The file name cannot be empty.</value>
+  </data>
+  <data name="RenameTaskWindow_Heading" xml:space="preserve">
+    <value>Rename task</value>
+  </data>
+  <data name="RenameTaskWindow_OK" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="RenameTaskWindow_OriginalFileName" xml:space="preserve">
+    <value>Original file: {0}</value>
+  </data>
+  <data name="RenameTaskWindow_Title" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="RenameTaskWindow_UnexpectedError" xml:space="preserve">
+    <value>An unexpected error occurred while renaming. The file was not changed: {0}</value>
   </data>
   <data name="ScreenColorPicker" xml:space="preserve">
     <value>Skärmfärgväljare</value>
@@ -2377,6 +2401,24 @@ Vill du avbryta den aktiva skärminspelningen?</value>
   </data>
   <data name="TaskManager_task_UploadCompleted_ShareX___Task_completed" xml:space="preserve">
     <value>Uppgiften slutfördes</value>
+  </data>
+  <data name="TaskRename_ErrorAlreadyExists" xml:space="preserve">
+    <value>A file named "{0}" already exists in this folder. Choose another name. The existing file was not overwritten.</value>
+  </data>
+  <data name="TaskRename_ErrorFailed" xml:space="preserve">
+    <value>The rename did not complete. The file on disk was not changed.</value>
+  </data>
+  <data name="TaskRename_ErrorFileInUse" xml:space="preserve">
+    <value>The file is in use by another program, or there is no write permission. Close the program using it and try again.</value>
+  </data>
+  <data name="TaskRename_ErrorFileMissing" xml:space="preserve">
+    <value>The file is no longer at its original location. It may have been moved or deleted.</value>
+  </data>
+  <data name="TaskRename_ErrorNoFile" xml:space="preserve">
+    <value>This task has no local file to rename.</value>
+  </data>
+  <data name="TaskRename_ErrorTaskWorking" xml:space="preserve">
+    <value>This task is still running. Wait for it to finish before renaming.</value>
   </data>
   <data name="TaskSettingsForm_UpdateUploaderMenuNames_File_uploader___0_" xml:space="preserve">
     <value>Filuppladdare: {0}</value>

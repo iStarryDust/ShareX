@@ -156,6 +156,18 @@
         <Style Selector="Border.task-row.selected controls|IconPresenter.task-status">
             <Setter Property="Foreground" Value="{DynamicResource ShareX.Brush.Accent.Foreground}"/>
         </Style>
+        <!-- Rubber-band selection is drawn on Canvas.MarqueeLayer, which shares the task view's grid cell
+             and is positioned with Canvas.Left/Top in task view coordinates. The layer never takes input. -->
+        <Style Selector="Canvas.marquee-layer">
+            <Setter Property="IsHitTestVisible" Value="False"/>
+        </Style>
+        <Style Selector="Border.selection-marquee">
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="Background" Value="{DynamicResource ShareX.Brush.Accent.Start}"/>
+            <Setter Property="Opacity" Value="0.22"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ShareX.Brush.Accent.Start}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
         <Style Selector="Border.hotkey-panel">
             <Setter Property="Background" Value="{DynamicResource ShareX.Brush.Background.Panel}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ShareX.Brush.Border}"/>
@@ -395,7 +407,7 @@
                             <TextBlock Classes="task-header" Text="{x:Static res:Strings.TaskListView_URL}"/>
                         </DockPanel>
                     </Border>
-                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer x:Name="TaskListScroller" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                         <ItemsControl x:Name="TaskList" ItemsSource="{Binding ThumbnailItems}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -452,8 +464,9 @@
                 </Grid>
                 </DockPanel>
 
-                <ScrollViewer IsVisible="{Binding IsThumbnailView}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                    <!-- Cards are grouped into rows so the rows can be virtualized: a WrapPanel would keep a card for every task. -->
+                <ScrollViewer x:Name="ThumbnailScroller" IsVisible="{Binding IsThumbnailView}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <!-- Empty space around the cards is the scroll viewer's own surface, so a plain press there
+                         never reaches ThumbnailPanel. The tunnel handler starts the rubber band from these rows. -->
                     <ItemsControl x:Name="ThumbnailList" ItemsSource="{Binding ThumbnailRows}" Margin="6" SizeChanged="OnThumbnailListSizeChanged">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -702,6 +715,18 @@
                     </Border>
                 </Grid>
         </Grid>
+
+        <!-- Rubber-band selection over the task view. Sharing ThumbnailPanel's grid cell makes this canvas's
+             origin the same point that pointer positions are measured from. It is not hit-test visible, so
+             clicks and drags keep reaching the task view underneath. -->
+        <Canvas x:Name="SelectionMarqueeLayer"
+                Grid.Row="1"
+                Grid.Column="1"
+                Classes="marquee-layer"
+                IsHitTestVisible="False"
+                IsVisible="False">
+            <Border x:Name="SelectionMarquee" Classes="selection-marquee" IsVisible="False"/>
+        </Canvas>
 
         <Border x:Name="DropOverlay"
                 Grid.ColumnSpan="2"

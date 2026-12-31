@@ -1,4 +1,4 @@
-﻿#region License Information (GPL v3)
+#region License Information (GPL v3)
 
 /*
     ShareX - A program that allows you to take screenshots and share any file type
@@ -118,6 +118,25 @@ namespace ShareX
                 }
 
                 Tasks.Enqueue(task);
+
+                UpdateTrayMenu();
+            }
+        }
+
+        /// <summary>Repoints recent-task entries at the file's new location after a rename.</summary>
+        public void UpdateFilePath(string oldFilePath, string newFilePath)
+        {
+            lock (itemsLock)
+            {
+                foreach (RecentTask task in Tasks.Where(x => string.Equals(x.FilePath, oldFilePath, System.StringComparison.OrdinalIgnoreCase)))
+                {
+                    task.FilePath = newFilePath;
+                }
+
+                if (ApplicationState.SettingsOrNull is { RecentTasksSave: true } settings)
+                {
+                    settings.RecentTasks = Tasks.ToArray();
+                }
 
                 UpdateTrayMenu();
             }
